@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>종목분석</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:17px/1.5 "Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif;color:#14161b;background:#fff;word-break:keep-all;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;overflow-x:hidden}
+svg{display:block;width:100%;height:46vh;flex:none}
+form{padding:0 24px 32px;max-width:520px;width:100%}
+h1{font-size:44px;line-height:1.05;letter-spacing:-.045em;font-weight:800;margin-bottom:18px}
+label.p{display:block;font-weight:600;margin-bottom:6px}
+.row{display:flex;gap:8px}
+input[type=password]{flex:1;min-width:0;font:inherit;height:52px;padding:0 14px;border:2px solid #14161b;border-radius:9px;background:#fff;color:inherit}
+button{font:inherit;font-weight:700;height:52px;padding:0 22px;border:0;border-radius:9px;background:#14161b;color:#fff;cursor:pointer}button:disabled{opacity:.5}
+:focus-visible{outline:3px solid #e02d24;outline-offset:2px}
+.k{display:flex;align-items:center;gap:10px;min-height:48px;font-size:15px;color:#5d636f}.k input{width:20px;height:20px;accent-color:#14161b}
+#e{min-height:26px;color:#c8281e;font-weight:600;font-size:15px}
+@media(min-width:900px){body{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(400px,1fr);align-items:center}svg{height:100vh}form{padding:0 64px 0 24px}h1{font-size:80px;margin-bottom:28px}}
+</style></head><body>
+<svg viewBox="0 0 400 300" preserveAspectRatio="none" aria-hidden="true"><path d="M0 96C120 104 240 138 400 142" fill="none" stroke="#16805a" stroke-width="3" vector-effect="non-scaling-stroke"/><path d="M0 34L22 58L40 48L66 148L84 134L110 236L138 218L164 250L192 226L222 254L250 228L276 240L300 192L320 128L340 150L358 138L400 52" fill="none" stroke="#14161b" stroke-width="5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/><path d="M340 150L358 138L400 52" fill="none" stroke="#e02d24" stroke-width="7" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>
+<form id="f"><h1>종목분석</h1><label class="p" for="p">비밀번호</label><div class="row"><input id="p" type="password" autocomplete="current-password" required><button id="b">열기</button></div><label class="k"><input id="k" type="checkbox">이 기기에서 다시 묻지 않기</label><p id="e" role="alert"></p></form>
+<script>
+(()=>{
+const $=i=>document.getElementById(i),salt=Uint8Array.from(atob("xHaNTRPuO+7Sw5UuS1oeHQ=="),c=>c.charCodeAt(0)),say=t=>{$("e").textContent=t};
+const make=async p=>crypto.subtle.deriveKey({name:"PBKDF2",hash:"SHA-256",salt,iterations:600000},await crypto.subtle.importKey("raw",new TextEncoder().encode(p),"PBKDF2",false,["deriveKey"]),{name:"AES-GCM",length:256},false,["decrypt"]);
+const ver=r=>r.headers.get("etag")||r.headers.get("last-modified");let tag=null;const got=async f=>{const r=await fetch(f,{cache:"no-cache"});if(!r.ok)throw new Error("net");if(f==="a.bin")tag=ver(r);return new Uint8Array(await r.arrayBuffer())};
+const open=async(key,b)=>{const z=await crypto.subtle.decrypt({name:"AES-GCM",iv:b.slice(0,12)},key,b.slice(12));return JSON.parse(await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream("gzip"))).text())};
+// 기억하기를 고르면 비밀번호가 아니라 꺼내 볼 수 없는 열쇠만 이 기기에 둔다
+const box=(m,run)=>new Promise((ok,no)=>{const q=indexedDB.open("lock",1);q.onupgradeneeded=()=>q.result.createObjectStore("k");q.onerror=()=>no(q.error);q.onsuccess=()=>{const t=q.result.transaction("k",m),r=run(t.objectStore("k"));t.oncomplete=()=>{q.result.close();ok(r.result)};t.onerror=()=>no(t.error)}});
+async function show(key){
+ const d=await open(key,await got("a.bin"));let charts=null;
+ window.MADE=d.made;
+ window.pywebview={api:{swing:async()=>structuredClone(d.data),live:async()=>d.live,poll:async()=>({run:0,total:0,lines:[],busy:false,label:"",auto:null,stamp:1}),start:async()=>false,cancel:async()=>false,set_auto:async()=>({on:null,ok:false}),quit:async()=>{},
+  open:async u=>{if(new URL(u).hostname==="m.stock.naver.com")window.open(u,"_blank","noopener")},
+  history:async c=>{charts??=got("b.bin").then(b=>open(key,b)).catch(e=>{charts=null;throw e});return(await charts)[c]||null}}};
+ document.open();document.write(d.html);document.close();
+ // 켜 둔 채 돌아왔을 때 새로 올라온 것이 있으면 다시 연다. 비밀번호를 기억하지 않는 기기에서는 하던 화면을 그대로 둔다
+ const mine=tag,kept=await box("readonly",s=>s.get("k")).catch(()=>null);let last=Date.now();
+ if(kept)document.addEventListener("visibilitychange",async()=>{if(document.hidden||Date.now()-last<60000)return;last=Date.now();try{const r=await fetch("a.bin",{method:"HEAD",cache:"no-cache"}),t=ver(r);if(r.ok&&t&&mine&&t!==mine)location.reload()}catch{}});
+}
+const why=e=>e&&e.message==="net"||e instanceof TypeError?"자료를 받지 못했습니다. 인터넷을 확인하고 다시 눌러 주세요.":"비밀번호가 맞지 않습니다.";
+$("f").addEventListener("submit",async e=>{e.preventDefault();$("b").disabled=true;say("");try{const key=await make($("p").value),keep=$("k").checked;await got("a.bin").then(b=>open(key,b));if(keep)await box("readwrite",s=>s.put(key,"k")).catch(()=>{});await show(key)}catch(x){say(why(x));$("b").disabled=false;$("p").select()}});
+(async()=>{let k=null;try{k=await box("readonly",s=>s.get("k"))}catch{}if(k)try{await show(k)}catch(x){if(why(x).startsWith("비밀"))box("readwrite",s=>s.delete("k")).catch(()=>{});else say(why(x))}})();
+})();
+</script></body></html>
